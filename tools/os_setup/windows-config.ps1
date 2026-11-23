@@ -60,7 +60,15 @@ param(
     # playback stops the machine sleeps $SleepMinutesDC minutes later. A
     # laptop closed and forgotten still goes to sleep on its own.
     [int]$LidClosedAC = 0,
-    [int]$LidClosedDC = 0
+    [int]$LidClosedDC = 0,
+
+    # Apps that may not raise toast notifications, and apps that may not
+    # launch at logon. Both are matched case-insensitively as a SUBSTRING,
+    # because the underlying keys are not human names: WhatsApp's toast AppID
+    # is "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App" and Firefox's Run entry
+    # is "Mozilla-Firefox-308046B0AF4A39CB".
+    [string[]]$MuteNotifications = @('WhatsApp'),
+    [string[]]$DisableStartup    = @('Discord', 'Firefox')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -273,6 +281,110 @@ Set-RegValue -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy' `
 Set-RegValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' `
     -Name 'AllowTelemetry' -Value 1 `
     -Because 'minimise diagnostic data (Basic)'
+
+###############################################################################
+# App notifications and startup                                               #
+#                                                                             #
+# Driven by the -MuteNotifications and -DisableStartup parameters above.      #
+#                                                                             #
+# Startup entries are disabled, not deleted. That is more reversible (Task    #
+# Manager > Startup apps flips them straight back) and, less obviously, more  #
+# durable: Discord and Firefox rewrite their own Run value whenever they      #
+# update, which would undo a deletion, but the disable flag lives in a        #
+# separate key keyed by value name and survives the rewrite.                  #
+###############################################################################
+Say "App notifications and startup"
+
+$NotifySettings  = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+$StartupApproved = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved'
+
+# In a StartupApproved value only byte 0 carries the flag - bit 0 set means
+# disabled. The remaining 11 bytes are a timestamp Windows writes but does not
+# require, so zeroes are fine.
+$StartupDisabled = [byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+function Disable-StartupEntry {
+    param([Parameter(Mandatory)][string]$Pattern)
+
+    # The three places a per-user logon entry can come from, each with the
+    # StartupApproved subkey that governs it.
+    $sources = @(
+        @{ Kind = 'Run'          ; From = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' }
+        @{ Kind = 'Run32'        ; From = 'HKCU:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' }
+        @{ Kind = 'StartupFolder'; From = [System.Environment]::GetFolderPath('Startup') }
+    )
+
+    $hits = 0
+
+    foreach ($src in $sources) {
+        $names = @()
+        if ($src.Kind -eq 'StartupFolder') {
+            if (Test-Path $src.From) {
+                $names = @(Get-ChildItem -LiteralPath $src.From -File |
+                           Select-Object -ExpandProperty Name)
+            }
+        } elseif (Test-Path $src.From) {
+            $names = @((Get-Item -LiteralPath $src.From).Property)
+        }
+
+        foreach ($name in @($names | Where-Object { $_ -like "*$Pattern*" })) {
+            $hits++
+            $approved = Join-Path $StartupApproved $src.Kind
+
+            $current = $null
+            if (Test-Path $approved) {
+                $current = (Get-ItemProperty -LiteralPath $approved -Name $name `
+                            -ErrorAction SilentlyContinue).$name
+            }
+            if ($current -and ($current[0] -band 1)) {
+                continue   # already disabled - stay quiet
+            }
+
+            if ($DryRun) {
+                Note "would stop '$name' launching at logon"
+                $script:Applied++
+                continue
+            }
+
+            try {
+                if (-not (Test-Path $approved)) { New-Item -Path $approved -Force | Out-Null }
+                New-ItemProperty -LiteralPath $approved -Name $name -Value $StartupDisabled `
+                    -PropertyType Binary -Force | Out-Null
+                Note "'$name' no longer launches at logon"
+                $script:Applied++
+            } catch {
+                Warn "could not disable startup entry '$name': $($_.Exception.Message)"
+                $script:Skipped++
+            }
+        }
+    }
+
+    if ($hits -eq 0) {
+        # Machine-wide (HKLM) Run entries are deliberately not touched here -
+        # those are installed for every user, not this one.
+        Note "skip: no per-user startup entry matching '$Pattern'"
+        $script:Skipped++
+    }
+}
+
+foreach ($pattern in $MuteNotifications) {
+    $apps = @(Get-ChildItem $NotifySettings -ErrorAction SilentlyContinue |
+              Where-Object { $_.PSChildName -like "*$pattern*" })
+
+    if ($apps.Count -eq 0) {
+        # Windows only creates the key once an app has registered for toasts.
+        Note "skip: nothing registered for notifications matching '$pattern' (launch the app once)"
+        $script:Skipped++
+        continue
+    }
+
+    foreach ($app in $apps) {
+        Set-RegValue -Path $app.PSPath -Name 'Enabled' -Value 0 `
+            -Because "no notifications from $pattern"
+    }
+}
+
+foreach ($pattern in $DisableStartup) { Disable-StartupEntry -Pattern $pattern }
 
 ###############################################################################
 # Performance                                                                 #
