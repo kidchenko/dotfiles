@@ -178,13 +178,14 @@ Set-Alias profile Get-Profile
 
 
 # ls alias
-# Listings with icons, through lsd - the same l / la / ll / lt as
-# dot_config/zsh/aliases.sh. Plain `ls` stays the Coreutils one above: text
-# output that is fast and behaves in scripts and pipes. lsd prints text too,
-# so filter objects with gci (`gci | where Length -gt 1MB`), not these.
-# Functions, not aliases: an alias cannot carry the flags.
+# Listings with icons, through lsd - the same ls / l / la / ll / lt as
+# dot_config/zsh/aliases.sh. Without lsd, ls falls back to Coreutils (or the
+# built-in) per the block above. lsd prints text, so filter objects with gci
+# (`gci | where Length -gt 1MB`), not these. l / la / ll / lt are functions,
+# not aliases: an alias cannot carry the flags.
 $HasLsd = [bool](Get-Command lsd -CommandType Application -ErrorAction SilentlyContinue)
 if ($HasLsd) {
+    Set-Alias ls lsd -Force
     function l  { lsd -l @args }
     function la { lsd -lA @args }
     function ll { lsd -alF @args }
