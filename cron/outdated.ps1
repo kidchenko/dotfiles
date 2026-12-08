@@ -12,21 +12,8 @@ param()
 
 $ErrorActionPreference = 'Continue'
 
-$LogDir = if ($env:XDG_STATE_HOME) {
-    Join-Path $env:XDG_STATE_HOME 'dotfiles'
-} else {
-    Join-Path $HOME '.local\state\dotfiles'
-}
-$LogFile = Join-Path $LogDir 'outdated.log'
-
-if (-not (Test-Path $LogDir)) {
-    New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
-}
-
-function Log([string]$Message) {
-    "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message |
-        Add-Content -Path $LogFile
-}
+# Shared cron.log and Log - see lib.ps1
+. (Join-Path $PSScriptRoot 'lib.ps1')
 
 Log "=== Checking for outdated packages ==="
 

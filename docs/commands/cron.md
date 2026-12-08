@@ -1,6 +1,6 @@
 # dotfiles cron
 
-Manage scheduled tasks (cron jobs).
+Manage scheduled tasks: crontab on macOS, Task Scheduler on Windows.
 
 ## Usage
 
@@ -14,97 +14,46 @@ dotfiles cron [COMMAND]
 |---------|-------------|
 | (none) | List scheduled tasks (same as `list`) |
 | `list` | List scheduled tasks |
-| `setup` | Install/update all cron jobs |
-
-## Examples
-
-```bash
-# Show scheduled tasks
-dotfiles cron
-
-# Re-setup cron jobs
-dotfiles cron setup
-```
+| `setup` | Install/update all jobs from `config.yaml` |
+| `remove` | Remove all dotfiles tasks (Windows) |
 
 ## Scheduled Tasks
 
-| Schedule | Task | Description |
-|----------|------|-------------|
-| Monday 9am | `cron/update.sh` | Update Homebrew packages |
-| Sunday 2am | `cron/backup.sh` | Backup projects (keeps 2) |
+Jobs are defined once, in `~/.config/dotfiles/config.yaml` (`cron.jobs`),
+and shared by both platforms:
 
-## Example Output
+| Schedule | Job | Description |
+|----------|-----|-------------|
+| Monday 9am | `update` | Upgrade packages (Homebrew / Chocolatey) |
+| Daily 8am | `outdated` | Report outdated packages |
+| Sunday 10am | `cleanup` | Trim package caches, temp files and old logs |
+| Sunday 2am | `backup` | Back up project folders (see [backup](backup.md)) |
+| Saturday 4am | `git-maintenance` | `git gc` the chezmoi source and every repo in `backup.folders` |
+| Daily 7am | `health` | Run `dotfiles doctor` and log what it finds |
 
-```
-$ dotfiles cron
-Scheduled Tasks
+Each job lives in `cron/` as `<job>.sh` (macOS/Linux) and `<job>.ps1`
+(Windows). `config.yaml` names the `.sh`; Windows runs the `.ps1` sibling and
+skips a job that has none.
 
-  ✓ Weekly brew bundle (Monday 9am)
-  ✓ Weekly backup (Sunday 2am)
-```
+## Adding a Job
 
-## Setup Cron Jobs
-
-If cron jobs are missing:
-
-```bash
-dotfiles cron setup
-```
-
-This will:
-1. Remove old dotfiles cron entries
-2. Add new entries for all defined jobs
-
-## Cron Job Scripts
-
-### update.sh (Homebrew Updates)
-
-Located at `cron/update.sh`:
-- Runs `brew bundle install`
-- Logs to `~/.local/log/brew-bundle.log`
-
-### backup.sh (Project Backups)
-
-Located at `cron/backup.sh`:
-- Runs the backup script
-- Keeps only 2 most recent backups
-- Logs to `~/.local/log/backup-cron.log`
-
-## Viewing Logs
-
-```bash
-# List all logs
-dotfiles logs
-
-# View specific log
-dotfiles logs backup
-dotfiles logs brew
-```
-
-## Adding New Cron Jobs
-
-1. Create script in `cron/`:
-   ```bash
-   #!/usr/bin/env bash
-   # cron/my-task.sh
-   echo "Running my task..."
+1. Create `cron/my-task.sh` and/or `cron/my-task.ps1`. On Windows, dot-source
+   `lib.ps1` and log with `Log`:
+   ```powershell
+   . (Join-Path $PSScriptRoot 'lib.ps1')
+   Log "Running my task..."
    ```
-
-2. Edit `cron/setup-cron.sh`:
-   ```bash
-   CRON_JOBS=(
-       "update.sh|0 9 * * 1|Weekly brew bundle (Monday 9am)"
-       "backup.sh|0 2 * * 0|Weekly backup (Sunday 2am)"
-       "my-task.sh|0 12 * * *|Daily task (noon)"  # Add here
-   )
+2. Add it to `cron.jobs` in `home/dot_config/dotfiles/config.yaml.tmpl`:
+   ```yaml
+   - script: my-task.sh
+     schedule: "0 12 * * *"
+     description: Daily task (noon)
    ```
+3. `dotfiles update`, then `dotfiles cron setup`.
 
-3. Run setup:
-   ```bash
-   dotfiles cron setup
-   ```
+### Schedule format
 
-## Cron Schedule Format
+Standard cron expressions:
 
 ```
 ┌───────────── minute (0-59)
@@ -116,39 +65,33 @@ dotfiles logs brew
 * * * * *
 ```
 
-Common patterns:
-- `0 9 * * 1` - Monday at 9am
-- `0 2 * * 0` - Sunday at 2am
-- `0 */4 * * *` - Every 4 hours
-- `30 8 * * 1-5` - Weekdays at 8:30am
-- `0 0 1 * *` - First of each month at midnight
+Windows translates them to Task Scheduler triggers and supports only
+`m h * * *` (daily) and `m h * * D` (weekly). Anything else is reported and
+skipped rather than scheduled at the wrong time.
 
-## Viewing Raw Crontab
+## Windows Details
 
-```bash
-crontab -l
-```
-
-## Removing Cron Jobs
-
-Edit `cron/setup-cron.sh` and remove the entry, then:
-
-```bash
-dotfiles cron setup
-```
-
-Or manually:
-```bash
-crontab -e
-# Remove the line
-```
-
-## Platform
-
-**macOS only.** Linux uses different scheduling mechanisms (systemd timers, etc.).
+- Tasks live in the `\dotfiles\` Task Scheduler folder.
+- Every task runs `cron/run-job.ps1 -Job <name>` under
+  `conhost.exe --headless`, so no console window ever opens. The runner logs
+  each job's start, output and exit code to `cron.log` (see
+  [logs](logs.md)).
+- Because of `--headless`, Task Scheduler always shows a result of `0x0`.
+  The real outcome is in `cron.log`, and `dotfiles doctor` reports it.
+- Missed runs (machine off or asleep) start as soon as it is available again.
+- A job script with `#Requires -RunAsAdministrator` (e.g. `update.ps1`, since
+  Chocolatey needs admin) is registered with "Run with highest privileges".
+  Only an elevated shell can register that, so run `dotfiles cron setup` as
+  administrator. Otherwise the job is skipped with a warning.
+- To try uncommitted job changes, point the tasks at a working clone:
+  ```powershell
+  tools\setup-cron.ps1 -CronDir C:\path\to\clone\cron
+  ```
+  Run `dotfiles cron setup` afterwards to point them back. `dotfiles doctor`
+  warns while they point elsewhere.
 
 ## Related Commands
 
+- [dotfiles logs](logs.md) - View job logs
 - [dotfiles backup](backup.md) - Manual backup
-- [dotfiles logs](logs.md) - View cron logs
-- [dotfiles doctor](doctor.md) - Check cron status
+- [dotfiles doctor](doctor.md) - Check that jobs ran and succeeded

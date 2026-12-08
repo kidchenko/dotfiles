@@ -12,12 +12,30 @@ LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
 LOG_FILE="$LOG_DIR/git-maintenance.log"
 CHEZMOI_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/chezmoi"
 
-# Project directories to maintain (same as backup config)
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/config.yaml"
+
+# Project directories to maintain: the ones backed up (backup.folders in
+# config.yaml), so a folder added there gets maintained too. These are only
+# the fallback when the config or yq is missing.
 PROJECT_DIRS=(
     "$HOME/kidchenko"
     "$HOME/lambda3"
     "$HOME/jetabroad"
 )
+if command -v yq &>/dev/null && [[ -f "$CONFIG_FILE" ]]; then
+    folders=$(yq -r '.backup.folders[]' "$CONFIG_FILE" 2>/dev/null || true)
+    if [[ -n "$folders" && "$folders" != "null" ]]; then
+        PROJECT_DIRS=()
+        while IFS= read -r folder; do
+            [[ -z "$folder" ]] && continue
+            if [[ "$folder" == /* ]]; then
+                PROJECT_DIRS+=("$folder")
+            else
+                PROJECT_DIRS+=("$HOME/$folder")
+            fi
+        done <<< "$folders"
+    fi
+fi
 
 # Ensure log directory exists
 mkdir -p "$LOG_DIR"

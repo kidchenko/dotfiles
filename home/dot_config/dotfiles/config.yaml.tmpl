@@ -63,7 +63,7 @@ cron:
     # Security & Updates
     - script: update.sh
       schedule: "0 9 * * 1"
-      description: Weekly brew bundle (Monday 9am)
+      description: Weekly package upgrade (Monday 9am)
 
     - script: outdated.sh
       schedule: "0 8 * * *"
@@ -71,7 +71,7 @@ cron:
 
     - script: cleanup.sh
       schedule: "0 10 * * 0"
-      description: Weekly cleanup - brew & caches (Sunday 10am)
+      description: Weekly cleanup - package caches & temp files (Sunday 10am)
 
     # Backups & Maintenance
     - script: backup.sh

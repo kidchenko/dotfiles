@@ -115,27 +115,19 @@ sequenceDiagram
 
 ## Scheduled Updates (Cron Jobs)
 
-Background tasks run automatically on a schedule to keep packages updated and backups current.
+Background jobs keep packages updated, backups current and repos tidy. They
+are defined once in `~/.config/dotfiles/config.yaml` (`cron.jobs`) and
+installed with `dotfiles cron setup`: as crontab entries on macOS, as Task
+Scheduler tasks on Windows.
 
-### Schedule Overview
-
-```mermaid
-gantt
-    title Weekly Automation Schedule
-    dateFormat  YYYY-MM-DD
-    axisFormat %A
-
-    section Homebrew
-    Brew Bundle Update :active, 2024-01-01, 1d
-
-    section Backups
-    Project Backup     :2024-01-07, 1d
-```
-
-| Day | Time | Task | Script |
-|-----|------|------|--------|
-| Monday | 9:00 AM | Homebrew updates | `cron/update.sh` |
-| Sunday | 2:00 AM | Project backups | `cron/backup.sh` |
+| When | Job | macOS (`cron/*.sh`) | Windows (`cron/*.ps1`) |
+|------|-----|---------------------|------------------------|
+| Monday 9am | `update` | `brew bundle install` | `choco upgrade all` (elevated) |
+| Daily 8am | `outdated` | `brew outdated` | `choco outdated`, `npm outdated -g` |
+| Sunday 10am | `cleanup` | Homebrew cleanup | Chocolatey cache, temp files, old logs |
+| Sunday 2am | `backup` | `tools/backup-projects.sh` | `tools/backup-projects.ps1` |
+| Saturday 4am | `git-maintenance` | `git gc` on chezmoi + `backup.folders` repos | same |
+| Daily 7am | `health` | `tools/doctor.sh` | `tools/doctor.ps1 -Quick` |
 
 ### Cron Update Flow (Homebrew)
 
@@ -151,56 +143,24 @@ flowchart TD
     INTEL --> UPDATE
 
     UPDATE --> BUNDLE[brew bundle install]
-    BUNDLE --> LOG[Write to ~/.local/log/brew-bundle.log]
+    BUNDLE --> LOG[Write to ~/.local/state/dotfiles/brew-bundle.log]
     LOG --> DONE[Complete]
 ```
 
-### Cron Backup Flow
+### Windows Job Flow
 
 ```mermaid
 flowchart TD
-    START[Cron triggers Sunday 2am] --> RUN[Run backup-projects.sh]
-    RUN --> SUCCESS{Backup successful?}
-
-    SUCCESS -->|Yes| CLEANUP[List backups by date]
-    SUCCESS -->|No| LOG_ERROR[Log error and exit]
-
-    CLEANUP --> KEEP[Keep 2 most recent]
-    KEEP --> DELETE[Delete older backups]
-    DELETE --> LOG[Write to ~/.local/log/backup-cron.log]
-    LOG --> DONE[Complete]
+    TS[Task Scheduler trigger<br/>or missed run catching up] --> CONHOST[conhost.exe --headless<br/>no console window]
+    CONHOST --> RUNNER[cron/run-job.ps1 -Job name]
+    RUNNER --> JOB[cron/name.ps1<br/>in a child pwsh]
+    JOB -->|Log| CRONLOG[(~/.local/state/dotfiles/cron.log)]
+    RUNNER -->|output, errors,<br/>exited N / FAILED| CRONLOG
+    CRONLOG --> DOCTOR[dotfiles doctor<br/>reports last outcome per job]
 ```
 
-### Cron Job Configuration
-
-Jobs are defined in `cron/setup-cron.sh`:
-
-```bash
-CRON_JOBS=(
-    "update.sh|0 9 * * 1|Weekly brew bundle (Monday 9am)"
-    "backup.sh|0 2 * * 0|Weekly backup (Sunday 2am)"
-)
-```
-
-### Cron Schedule Format
-
-```
-┌───────────── minute (0-59)
-│ ┌───────────── hour (0-23)
-│ │ ┌───────────── day of month (1-31)
-│ │ │ ┌───────────── month (1-12)
-│ │ │ │ ┌───────────── day of week (0-6, 0=Sunday)
-│ │ │ │ │
-* * * * *
-```
-
-### Files Involved
-
-| File | Purpose |
-|------|---------|
-| `cron/setup-cron.sh` | Installs cron jobs |
-| `cron/update.sh` | Homebrew bundle updates |
-| `cron/backup.sh` | Project backup with retention |
+See [dotfiles cron](commands/cron.md) for adding jobs, the schedule format
+and the Windows specifics.
 
 ## Complete System Flow
 
@@ -250,20 +210,13 @@ flowchart TB
 
 ## Log Files
 
-All automated tasks log their output:
-
-| Log File | Contents | View Command |
-|----------|----------|--------------|
-| `~/.local/log/brew-bundle.log` | Homebrew update output | `dotfiles logs brew` |
-| `~/.local/log/backup-cron.log` | Backup operation output | `dotfiles logs backup` |
-
-### Log Format
+Logs live in `~/.local/state/dotfiles/`. On Windows every job writes to one
+tagged `cron.log`; on macOS each job has its own file. See
+[dotfiles logs](commands/logs.md).
 
 ```
-[2024-01-15 09:00:01] === Starting brew bundle install ===
-[2024-01-15 09:00:05] Homebrew updated
-[2024-01-15 09:00:30] Brew bundle install completed successfully
-[2024-01-15 09:00:30] === Finished ===
+[2026-12-08 14:46:10] [cleanup] === Starting weekly cleanup ===
+[2026-12-08 14:46:10] [cleanup] exited 0 (1s)
 ```
 
 ## Manual Commands
@@ -272,10 +225,10 @@ All automated tasks log their output:
 |---------|-------------|
 | `dotfiles update` | Pull and apply latest dotfiles |
 | `dotfiles cron` | List scheduled tasks |
-| `dotfiles cron setup` | Install/reinstall cron jobs |
-| `dotfiles logs` | List available logs |
-| `dotfiles logs brew` | View Homebrew update logs |
-| `dotfiles logs backup` | View backup logs |
+| `dotfiles cron setup` | Install/reinstall scheduled jobs |
+| `dotfiles logs` | Show recent job logs |
+| `dotfiles logs <job>` | View one job's log, e.g. `dotfiles logs backup` |
+| `dotfiles doctor` | Includes each job's last outcome |
 
 ## Data Flow Diagram
 
@@ -289,7 +242,7 @@ flowchart LR
     subgraph "Local Storage"
         CHEZMOI_DIR[~/.local/share/chezmoi]
         HOME_DIR[~/ dotfiles]
-        LOG_DIR[~/.local/log]
+        LOG_DIR[~/.local/state/dotfiles]
         BACKUP_DIR[~/Backups]
     end
 
@@ -335,31 +288,7 @@ stateDiagram-v2
 
 ## Adding New Scheduled Tasks
 
-1. Create a script in `cron/`:
-
-```bash
-#!/usr/bin/env bash
-# cron/my-task.sh
-LOG_FILE="${HOME}/.local/log/my-task.log"
-echo "[$(date)] Running my task..." >> "$LOG_FILE"
-# Your task here
-```
-
-2. Add entry to `cron/setup-cron.sh`:
-
-```bash
-CRON_JOBS=(
-    "update.sh|0 9 * * 1|Weekly brew bundle (Monday 9am)"
-    "backup.sh|0 2 * * 0|Weekly backup (Sunday 2am)"
-    "my-task.sh|0 12 * * *|Daily task (noon)"  # New entry
-)
-```
-
-3. Run setup:
-
-```bash
-dotfiles cron setup
-```
+See [dotfiles cron → Adding a Job](commands/cron.md#adding-a-job).
 
 ## Troubleshooting
 
@@ -375,39 +304,23 @@ ls -la ~/.zlogin
 ls -la ~/.local/share/chezmoi/tools/update.sh
 ```
 
-### Cron jobs not running
+### Scheduled jobs not running or failing
 
 ```bash
-# Check crontab entries
-crontab -l
-
-# Verify scripts are executable
-ls -la ~/.local/share/chezmoi/cron/
-
-# Re-run setup
-dotfiles cron setup
+dotfiles doctor        # last outcome of every job, and jobs that missed their schedule
+dotfiles logs <job>    # that job's log
+dotfiles cron setup    # re-install (as administrator on Windows)
 ```
 
-### View cron logs
-
-```bash
-# Recent brew updates
-dotfiles logs brew
-
-# Recent backups
-dotfiles logs backup
-
-# Or directly
-tail -50 ~/.local/log/brew-bundle.log
-```
+More in [dotfiles logs → Troubleshooting](commands/logs.md#troubleshooting).
 
 ## Platform Support
 
 | Feature | macOS | Linux | Windows |
 |---------|-------|-------|---------|
 | Interactive updates | Yes | Yes | No |
-| Cron jobs | Yes | No* | No |
-| Homebrew updates | Yes | Yes** | No |
+| Scheduled jobs | Yes (cron) | No* | Yes (Task Scheduler) |
+| Package updates | Homebrew | Homebrew** | Chocolatey |
 
 \* Linux uses systemd timers (not implemented)
 \** Linux Homebrew (Linuxbrew) supported

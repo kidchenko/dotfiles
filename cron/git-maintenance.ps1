@@ -13,12 +13,8 @@ param()
 
 $ErrorActionPreference = 'Continue'
 
-$LogDir = if ($env:XDG_STATE_HOME) {
-    Join-Path $env:XDG_STATE_HOME 'dotfiles'
-} else {
-    Join-Path $HOME '.local\state\dotfiles'
-}
-$LogFile = Join-Path $LogDir 'git-maintenance.log'
+# Shared cron.log and Log - see lib.ps1
+. (Join-Path $PSScriptRoot 'lib.ps1')
 
 $ChezmoiDir = if ($env:XDG_DATA_HOME) {
     Join-Path $env:XDG_DATA_HOME 'chezmoi'
@@ -26,19 +22,23 @@ $ChezmoiDir = if ($env:XDG_DATA_HOME) {
     Join-Path $HOME '.local\share\chezmoi'
 }
 
-$ProjectDirs = @(
-    (Join-Path $HOME 'kidchenko'),
-    (Join-Path $HOME 'lambda3'),
-    (Join-Path $HOME 'jetabroad')
-)
-
-if (-not (Test-Path $LogDir)) {
-    New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
+$ConfigFile = if ($env:XDG_CONFIG_HOME) {
+    Join-Path $env:XDG_CONFIG_HOME 'dotfiles\config.yaml'
+} else {
+    Join-Path $HOME '.config\dotfiles\config.yaml'
 }
 
-function Log([string]$Message) {
-    "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message |
-        Add-Content -Path $LogFile
+# The project folders are the ones backed up - backup.folders in config.yaml -
+# so a folder added there gets maintained too. These are only the fallback.
+$Folders = @('kidchenko', 'lambda3', 'jetabroad')
+$yq = Get-Command yq -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($yq -and (Test-Path $ConfigFile)) {
+    $f = & $yq.Source -r '.backup.folders[]?' $ConfigFile 2>$null |
+         Where-Object { $_ -and $_ -ne 'null' }
+    if ($f) { $Folders = @($f) }
+}
+$ProjectDirs = $Folders | ForEach-Object {
+    if ([System.IO.Path]::IsPathRooted($_)) { $_ } else { Join-Path $HOME $_ }
 }
 
 function Invoke-RepoMaintenance {

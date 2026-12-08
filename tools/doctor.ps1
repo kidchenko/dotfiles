@@ -231,14 +231,63 @@ foreach ($t in @('node', 'npm', 'dotnet', 'python', 'go', 'docker')) {
 Header "Scheduled Tasks"
 ###############################################################################
 
+# Task Scheduler's own result is no use here: the tasks run under
+# `conhost --headless`, which always reports 0. The real outcome is the
+# '[job] exited N' / 'FAILED: exited N' line run-job.ps1 writes to cron.log.
+$cronLog = Join-Path $(if ($env:XDG_STATE_HOME) { $env:XDG_STATE_HOME } else { Join-Path $HOME '.local\state' }) 'dotfiles\cron.log'
+$lastRun = @{}
+if (Test-Path $cronLog) {
+    foreach ($line in Get-Content $cronLog) {
+        if ($line -match '^\[(?<ts>[^\]]+)\] \[(?<job>[^\]]+)\] (?<failed>FAILED: )?exited (?<code>-?\d+)') {
+            $lastRun[$Matches.job] = @{ At = [datetime]$Matches.ts; Failed = [bool]$Matches.failed; Code = $Matches.code }
+        }
+    }
+}
+
 $tasks = Get-ScheduledTask -TaskPath '\dotfiles\' -ErrorAction SilentlyContinue
 if ($tasks) {
     Pass "$(@($tasks).Count) dotfiles task(s) registered"
+    $cronSource = Join-Path $CHEZMOI_SOURCE 'cron'
+    $elsewhere = @{}
     foreach ($t in $tasks) {
-        $i = Get-ScheduledTaskInfo -TaskName $t.TaskName -TaskPath '\dotfiles\' -ErrorAction SilentlyContinue
-        if ($i -and $i.LastTaskResult -ne 0 -and $i.LastTaskResult -ne 267011) {
-            Warn "$($t.TaskName) last run failed (result $($i.LastTaskResult))"
+        $args_ = "$($t.Actions[0].Arguments)"
+        if ($args_ -notmatch '-File "(?<file>[^"]+)" -Job (?<job>\S+)') {
+            Warn "$($t.TaskName) uses an old task layout (run: dotfiles cron setup)"
+            continue
         }
+        $job = $Matches.job
+        $dir = Split-Path $Matches.file -Parent
+
+        # setup-cron.ps1 -CronDir points tasks at a working clone for testing;
+        # easy to forget, and the jobs then follow whatever that clone has.
+        if ($dir -ne $cronSource) { $elsewhere[$dir] += @($job) }
+
+        $jobScript = Join-Path $dir "$job.ps1"
+        if (Test-Path $jobScript) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($jobScript, [ref]$null, [ref]$null)
+            if ($ast.ScriptRequirements.IsElevationRequired -and $t.Principal.RunLevel -ne 'Highest') {
+                Warn "$($t.TaskName) needs administrator but is not elevated (run: dotfiles cron setup, as admin)"
+            }
+        }
+
+        # A daily job should have run within ~a day, a weekly one within ~a
+        # week. The extra day absorbs a machine that was off at the time.
+        $maxAge = if ($t.Triggers[0].DaysOfWeek) { 8 } else { 2 }
+        $run = $lastRun[$job]
+        if ($job -eq $env:DOTFILES_CRON_JOB) {
+            # Running as that very job (cron/health.ps1): judging its own last
+            # run would keep one failure failing every day after.
+            continue
+        } elseif (-not $run) {
+            Info "$job : no runs logged yet"
+        } elseif ($run.Failed) {
+            Fail "$job last run failed (exit $($run.Code), $($run.At)) - see: dotfiles logs $job"
+        } elseif ($run.At -lt (Get-Date).AddDays(-$maxAge)) {
+            Warn "$job has not run since $($run.At)"
+        }
+    }
+    foreach ($dir in $elsewhere.Keys) {
+        Warn "$($elsewhere[$dir] -join ', ') run from $dir, not the chezmoi source (run: dotfiles cron setup)"
     }
 } else {
     Warn "No scheduled tasks registered (run: dotfiles cron setup)"

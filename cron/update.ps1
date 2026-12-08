@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+#Requires -RunAsAdministrator
 <#
     update.ps1 - Weekly package upgrade (Windows)
 
@@ -6,28 +7,18 @@
     /opt/homebrew/bin/brew and exits 1 on any machine without Homebrew, so it
     can never do useful work here - this uses Chocolatey instead.
 
-    Run by the Task Scheduler entry registered by tools/setup-cron.ps1.
+    Run by the Task Scheduler entry registered by tools/setup-cron.ps1, which
+    reads the -RunAsAdministrator above and registers the task with "Run with
+    highest privileges". Started unelevated anyway, PowerShell refuses to run
+    it and run-job.ps1 logs that as a failure.
 #>
 [CmdletBinding()]
 param()
 
 $ErrorActionPreference = 'Continue'
 
-$LogDir = if ($env:XDG_STATE_HOME) {
-    Join-Path $env:XDG_STATE_HOME 'dotfiles'
-} else {
-    Join-Path $HOME '.local\state\dotfiles'
-}
-$LogFile = Join-Path $LogDir 'choco-upgrade.log'
-
-if (-not (Test-Path $LogDir)) {
-    New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
-}
-
-function Log([string]$Message) {
-    "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message |
-        Add-Content -Path $LogFile
-}
+# Shared cron.log and Log - see lib.ps1
+. (Join-Path $PSScriptRoot 'lib.ps1')
 
 Log "=== Starting weekly package upgrade ==="
 
@@ -37,20 +28,11 @@ if (-not $choco) {
     exit 1
 }
 
-# Upgrading needs administrator. A scheduled task registered by a normal user
-# runs unelevated, so say so plainly rather than failing with a raw ACL error.
-$isAdmin = ([Security.Principal.WindowsPrincipal] `
-    [Security.Principal.WindowsIdentity]::GetCurrent()
-    ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-
-if (-not $isAdmin) {
-    Log "WARN: not elevated - Chocolatey cannot upgrade packages."
-    Log "      Re-register this task with 'Run with highest privileges' to enable it."
-    exit 0
-}
-
-$output = & $choco.Source upgrade all -y --no-progress 2>&1
-$output | Add-Content -Path $LogFile
+# powershell-core is left out: this job runs inside pwsh, and its installer
+# closes every running pwsh - including this one, mid-upgrade. PowerShell
+# keeps itself current through its own updater instead.
+$output = & $choco.Source upgrade all -y --no-progress --except=powershell-core 2>&1
+$output | ForEach-Object { Log "  $_" }
 
 if ($LASTEXITCODE -eq 0) {
     Log "Package upgrade completed successfully"

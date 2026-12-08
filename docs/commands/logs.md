@@ -1,107 +1,70 @@
 # dotfiles logs
 
-View cron job logs.
+View scheduled job logs.
 
 ## Usage
 
 ```bash
-dotfiles logs [LOG_NAME]
-```
-
-## Arguments
-
-| Argument | Description |
-|----------|-------------|
-| (none) | List all available logs |
-| `backup` | View backup cron log |
-| `brew` | View Homebrew bundle log |
-
-## Examples
-
-```bash
-# List available logs
-dotfiles logs
-
-# View backup log
-dotfiles logs backup
-
-# View brew bundle log
-dotfiles logs brew
+dotfiles logs [NAME]
 ```
 
 ## Log Location
 
-Logs are stored in `~/.local/log/`:
+Logs live in `~/.local/state/dotfiles/` (`$XDG_STATE_HOME/dotfiles`).
+
+### Windows: one log for every job
+
+All scheduled jobs write to a single `cron.log`, each line tagged with the job:
+
+```
+[2026-12-08 14:46:10] [cleanup] === Starting weekly cleanup ===
+[2026-12-08 14:46:10] [cleanup] Cleared Chocolatey cache (40.3 MB)
+[2026-12-08 14:46:10] [cleanup] exited 0 (1s)
+[2026-12-08 14:46:45] [outdated] exited 0 (36s)
+```
+
+The last line of each run is written by `cron/run-job.ps1`: `exited N`, or
+`FAILED: exited N` when the job failed. Errors a job did not log itself are
+captured as well. The weekly `cleanup` job drops lines older than 30 days.
+
+| Command | Shows |
+|---------|-------|
+| `dotfiles logs` | The last 30 lines of `cron.log`, plus any other logs |
+| `dotfiles logs <job>` | One job's lines, e.g. `dotfiles logs backup` |
+| `dotfiles logs packages` | Same as `dotfiles logs update` |
+
+### macOS / Linux: one log per job
 
 | Log File | Source |
 |----------|--------|
-| `backup-cron.log` | Weekly backup job |
-| `brew-bundle.log` | Weekly Homebrew update |
+| `brew-bundle.log` | Weekly package update |
+| `outdated.log` | Daily outdated check |
+| `cleanup.log` | Weekly cleanup |
+| `backup-cron.log` / `backup.log` | Weekly backup |
+| `git-maintenance.log` | Weekly git maintenance |
+| `health.log` | Daily health check |
 
-## Example: List Logs
+`dotfiles logs` lists them; `dotfiles logs backup` and
+`dotfiles logs packages` open those logs in `less +G`.
 
-```
-$ dotfiles logs
-Available Logs
+## Troubleshooting
 
-  backup (2.1M) - 2024-01-15 02:00
-  brew-bundle (156K) - 2024-01-15 09:00
-
-View a log: dotfiles logs <name>
-```
-
-## Example: View Log
-
-```
-$ dotfiles logs backup
-[2024-01-14 02:00:01] === Starting weekly backup ===
-[2024-01-14 02:00:05] Backup completed successfully
-[2024-01-14 02:00:05] Cleaning up old backups (keeping 2 most recent)...
-[2024-01-14 02:00:05] === Finished ===
-```
-
-Logs open in `less` with `+G` (start at end).
-
-## Log Rotation
-
-Logs are not automatically rotated. To manage size:
-
-```bash
-# Check log sizes
-ls -lh ~/.local/log/
-
-# Clear a log
-: > ~/.local/log/backup-cron.log
-
-# Or delete old logs
-rm ~/.local/log/*.log
-```
-
-## Troubleshooting Cron Jobs
-
-If cron jobs aren't working:
-
-1. **Check logs exist:**
-   ```bash
-   ls ~/.local/log/
+1. **Did the job run and succeed?** `dotfiles doctor` reports each job's last
+   outcome, and warns when a job has not run on schedule.
+2. **Is it scheduled?** `dotfiles cron` (`crontab -l` on macOS).
+3. **Nothing in the log at all (Windows)?** The job died before PowerShell
+   started. Check the Task Scheduler history:
+   ```powershell
+   Get-WinEvent -LogName Microsoft-Windows-TaskScheduler/Operational -MaxEvents 200 |
+       Where-Object Message -like '*\dotfiles\*'
    ```
-
-2. **Check cron is running:**
+4. **Run a job by hand:**
    ```bash
-   crontab -l
-   ```
-
-3. **Check log directory permissions:**
-   ```bash
-   ls -la ~/.local/log/
-   ```
-
-4. **Run job manually:**
-   ```bash
-   bash ~/.local/share/chezmoi/cron/backup.sh
+   bash ~/.local/share/chezmoi/cron/backup.sh                          # macOS
+   pwsh -File ~/.local/share/chezmoi/cron/run-job.ps1 -Job backup      # Windows
    ```
 
 ## Related Commands
 
 - [dotfiles cron](cron.md) - Manage scheduled tasks
-- [dotfiles backup](backup.md) - Manual backup
+- [dotfiles doctor](doctor.md) - Check job status

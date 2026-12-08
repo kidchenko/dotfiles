@@ -37,12 +37,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # --- Paths ----------------------------------------------------------------
 
-$LogDir = if ($env:XDG_STATE_HOME) {
-    Join-Path $env:XDG_STATE_HOME 'dotfiles'
-} else {
-    Join-Path $HOME '.local\state\dotfiles'
-}
-$LogFile = Join-Path $LogDir 'backup-cron.log'
+# Shared cron.log and Log - see cron/lib.ps1
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'cron\lib.ps1')
 
 $DataHome = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $HOME '.local\share' }
 $BackupDir = Join-Path $DataHome 'dotfiles\backups'
@@ -51,14 +47,6 @@ $ConfigFile = if ($env:XDG_CONFIG_HOME) {
     Join-Path $env:XDG_CONFIG_HOME 'dotfiles\config.yaml'
 } else {
     Join-Path $HOME '.config\dotfiles\config.yaml'
-}
-
-if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
-
-function Log([string]$Message) {
-    $line = "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
-    $line | Add-Content -Path $LogFile
-    Write-Verbose $line
 }
 
 # --- Defaults, overridden by config.yaml ----------------------------------
@@ -305,7 +293,7 @@ if ($Upload -and $RemoteEnabled) {
     } else {
         Log "Uploading to ${RcloneRemote}:${RclonePath}..."
         & $rclone.Source copy $archivePath "${RcloneRemote}:${RclonePath}" 2>&1 |
-            Add-Content -Path $LogFile
+            ForEach-Object { Log "  $_" }
         if ($LASTEXITCODE -eq 0) { Log "Upload complete" } else { Log "ERROR: Upload failed" }
     }
 }
@@ -331,3 +319,6 @@ if (-not $DryRun -and (Test-Path $BackupDir)) {
 }
 
 Log "=== Finished ==="
+
+# Explicit, so a caller never sees an exit code left over from rclone above.
+exit 0

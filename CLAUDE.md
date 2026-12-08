@@ -53,7 +53,7 @@ All configs follow XDG conventions:
 - `home/dot_config/` - XDG config files (zsh, nvim, tmux, git, etc.)
 - `tools/` - Bootstrap and management scripts
 - `tools/os_installers/` - OS-specific package installers (brew.sh, apt.sh, choco.ps1)
-- `cron/` - Scheduled tasks (weekly brew bundle updates on Mondays at 9am)
+- `cron/` - Scheduled jobs, defined in `config.yaml` (`cron.jobs`): `.sh` for macOS cron, `.ps1` for Windows Task Scheduler (Windows jobs run via `run-job.ps1` and all log to `~/.local/state/dotfiles/cron.log`)
 - `Brewfile` - Homebrew package manifest
 
 ### Bootstrap Flow

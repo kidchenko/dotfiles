@@ -15,21 +15,8 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
-$LogDir = if ($env:XDG_STATE_HOME) {
-    Join-Path $env:XDG_STATE_HOME 'dotfiles'
-} else {
-    Join-Path $HOME '.local\state\dotfiles'
-}
-$LogFile = Join-Path $LogDir 'cleanup.log'
-
-if (-not (Test-Path $LogDir)) {
-    New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
-}
-
-function Log([string]$Message) {
-    "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message |
-        Add-Content -Path $LogFile
-}
+# Shared cron.log and Log - see lib.ps1
+. (Join-Path $PSScriptRoot 'lib.ps1')
 
 function Get-SizeMB([string]$Path) {
     if (-not (Test-Path $Path)) { return 0 }
@@ -64,8 +51,29 @@ if ($stale) {
     Log "No stale temp files"
 }
 
-# Old dotfiles logs
+# Old dotfiles logs. cron.log is shared and never goes stale as a whole, so
+# drop its old lines instead; every other log is removed once it ages out.
 $logCutoff = (Get-Date).AddDays(-$LogRetentionDays)
+$cutoffStamp = '[' + $logCutoff.ToString('yyyy-MM-dd HH:mm:ss') + ']'
+$lines = @(Get-Content $LogFile -ErrorAction SilentlyContinue)
+# Timestamps sort as strings, so the first line at or after the cutoff marks
+# where to keep from. Lines are only ever appended, so they are in order.
+$keepFrom = 0
+while ($keepFrom -lt $lines.Count -and
+       $lines[$keepFrom].Substring(0, [Math]::Min(21, $lines[$keepFrom].Length)) -lt $cutoffStamp) {
+    $keepFrom++
+}
+if ($keepFrom -gt 0) {
+    # A range can't be empty in PowerShell ($a[3..2] counts down), so the
+    # nothing-left case needs its own branch.
+    if ($keepFrom -ge $lines.Count) {
+        Clear-Content -Path $LogFile
+    } else {
+        $lines[$keepFrom..($lines.Count - 1)] | Set-Content -Path $LogFile
+    }
+    Log "Trimmed $keepFrom cron.log line(s) older than $LogRetentionDays days"
+}
+
 $oldLogs = Get-ChildItem $LogDir -File -Filter '*.log' -ErrorAction SilentlyContinue |
            Where-Object { $_.LastWriteTime -lt $logCutoff -and $_.FullName -ne $LogFile }
 if ($oldLogs) {

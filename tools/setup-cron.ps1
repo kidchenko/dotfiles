@@ -30,12 +30,18 @@
 
 .PARAMETER Remove
     Remove all dotfiles tasks and exit.
+
+.PARAMETER CronDir
+    Take the job scripts from this directory instead of the chezmoi source,
+    e.g. a working clone's cron\ to try uncommitted changes. Re-run without it
+    afterwards to point the tasks back at the chezmoi source.
 #>
 [CmdletBinding()]
 param(
     [switch]$DryRun,
     [switch]$List,
-    [switch]$Remove
+    [switch]$Remove,
+    [string]$CronDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,7 +56,9 @@ $CONFIG_FILE = if ($env:XDG_CONFIG_HOME) {
     Join-Path $HOME '.config\dotfiles\config.yaml'
 }
 
-$CRON_DIR = if ($env:XDG_DATA_HOME) {
+$CRON_DIR = if ($CronDir) {
+    (Resolve-Path $CronDir).Path
+} elseif ($env:XDG_DATA_HOME) {
     Join-Path $env:XDG_DATA_HOME 'chezmoi\cron'
 } else {
     Join-Path $HOME '.local\share\chezmoi\cron'
@@ -187,6 +195,20 @@ if (-not (Test-Path $PowerShellExe)) {
     Fail "No PowerShell executable found to run the scheduled jobs."
 }
 
+$IsAdmin = ([Security.Principal.WindowsPrincipal] `
+    [Security.Principal.WindowsIdentity]::GetCurrent()
+    ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+$ConhostExe = Join-Path $env:SystemRoot 'System32\conhost.exe'
+if (-not (Test-Path $ConhostExe)) {
+    Fail "conhost.exe not found at $ConhostExe"
+}
+
+$RunJobScript = Join-Path $CRON_DIR 'run-job.ps1'
+if (-not (Test-Path $RunJobScript)) {
+    Fail "Job runner not found: $RunJobScript (run 'dotfiles update' first)"
+}
+
 if (-not (Get-Command yq -ErrorAction SilentlyContinue)) {
     Fail "yq not installed. Install with: choco install yq"
 }
@@ -239,10 +261,19 @@ for ($i = 0; $i -lt $jobCount; $i++) {
 
     $taskName = $TASK_PREFIX + ($script -replace '\.sh$', '')
 
+    # Run under a headless console host. Started directly, pwsh is a console
+    # app and Windows gives it a window - which Windows 11 hands to Windows
+    # Terminal, so -WindowStyle Hidden only hides it after it has flashed up.
+    # That handoff also proved fragile: missed runs firing at logon were all
+    # killed with 0xC000013A before the job had written a single line.
+    #
     # -File, not -Command: no nested quoting to get wrong, and the path is
-    # passed as a single argument even when it contains spaces.
-    $action = New-ScheduledTaskAction -Execute $PowerShellExe `
-        -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`""
+    # passed as a single argument even when it contains spaces. Every job goes
+    # through run-job.ps1 so its outcome always lands in cron.log.
+    $jobName = [System.IO.Path]::GetFileNameWithoutExtension($scriptPath)
+    $action = New-ScheduledTaskAction -Execute $ConhostExe `
+        -Argument ("--headless `"$PowerShellExe`" -NoProfile -NonInteractive " +
+                   "-ExecutionPolicy Bypass -File `"$RunJobScript`" -Job $jobName")
 
     if ($DryRun) {
         # Show the RESOLVED schedule, not the cron string we were given - the
@@ -253,6 +284,20 @@ for ($i = 0; $i -lt $jobCount; $i++) {
         continue
     }
 
+    # A job that declares `#Requires -RunAsAdministrator` gets "Run with
+    # highest privileges". Only an elevated shell may register that, so say so
+    # instead of leaving a task that fails every week.
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$null)
+    $elevated = $ast.ScriptRequirements -and $ast.ScriptRequirements.IsElevationRequired
+    if ($elevated -and -not $IsAdmin) {
+        Warn "  Skipping '$script': needs administrator - re-run setup from an elevated shell"
+        $skipped++
+        continue
+    }
+    $runLevel = if ($elevated) { 'Highest' } else { 'Limited' }
+    $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) `
+        -LogonType Interactive -RunLevel $runLevel
+
     $settings = New-ScheduledTaskSettingsSet `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
@@ -260,8 +305,8 @@ for ($i = 0; $i -lt $jobCount; $i++) {
     try {
         Register-ScheduledTask -TaskName $taskName -TaskPath $TASK_PATH `
             -Action $action -Trigger $trigger -Settings $settings `
-            -Description $description -Force | Out-Null
-        Say "+ $description"
+            -Principal $principal -Description $description -Force | Out-Null
+        Say ("+ $description" + $(if ($elevated) { ' [elevated]' }))
         $installed++
     } catch {
         Warn "  Failed to register '$taskName': $($_.Exception.Message)"

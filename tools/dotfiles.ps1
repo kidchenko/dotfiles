@@ -293,16 +293,30 @@ function Cmd-Logs([string[]]$A) {
 
     if (-not (Test-Path $logDir)) { Say "No logs yet ($logDir)"; return }
 
+    # Every scheduled job writes to cron.log, tagged '[<job>]'. A name narrows
+    # it to that job; any other *.log in the directory still matches by name.
+    $cronLog = Join-Path $logDir 'cron.log'
     if ($A.Count -gt 0) {
-        $needle = switch ($A[0]) {
-            'packages' { 'choco-upgrade' }
+        $job = switch ($A[0]) {
+            'packages' { 'update' }
             default    { $A[0] }
         }
-        $match = Get-ChildItem $logDir -Filter "*$needle*.log" -ErrorAction SilentlyContinue |
+        $tagged = if (Test-Path $cronLog) {
+            @(Select-String -Path $cronLog -SimpleMatch "] [$job" | ForEach-Object Line)
+        }
+        if ($tagged) { $tagged | Select-Object -Last 200; return }
+
+        $match = Get-ChildItem $logDir -Filter "*$($A[0])*.log" -ErrorAction SilentlyContinue |
                  Sort-Object LastWriteTime -Descending
         if (-not $match) { Fail "No log matching '$($A[0])' in $logDir" }
         Get-Content $match[0].FullName -Tail 200
         return
+    }
+
+    if (Test-Path $cronLog) {
+        Write-Host ""
+        Write-Host "Recent scheduled jobs ($cronLog)"
+        Get-Content $cronLog -Tail 30
     }
 
     Write-Host ""
@@ -313,7 +327,7 @@ function Cmd-Logs([string[]]$A) {
                       @{n='Size';e={"{0:N1} KB" -f ($_.Length / 1KB)}},
                       LastWriteTime |
         Format-Table -AutoSize
-    Write-Host "  dotfiles logs <name>   to tail one" -ForegroundColor DarkGray
+    Write-Host "  dotfiles logs <job|name>   to tail one job or log" -ForegroundColor DarkGray
     Write-Host ""
 }
 
