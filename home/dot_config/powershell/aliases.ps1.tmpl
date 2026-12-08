@@ -85,18 +85,42 @@ Set-Alias open ii
 # aliases. The cmdlets stay reachable by name and by their other aliases
 # (gci, gc, cpi, mi, ri, gl, echo -> write); sorting objects now needs
 # Sort-Object, since `sort` is the text-only Coreutils one.
-$CoreutilsBin = if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'coreutils\bin' }
-if ($CoreutilsBin -and (Test-Path $CoreutilsBin)) {
+#
+# The test is what PATH would actually run once the alias is gone, not just
+# whether Coreutils has a file of that name: System32 has its own sort.exe and
+# find.exe, and Neovim ships a tee.exe. If one of those came first in PATH,
+# removing the alias would hand the name to the wrong program.
+#
+# .NET calls throughout rather than Get-Command, Join-Path or Test-Path: the
+# first use of those cmdlets costs ~50-90 ms, on every shell start, against
+# ~5 ms for the lookups themselves.
+$CoreutilsBin = if ($env:ProgramFiles) { [System.IO.Path]::Combine($env:ProgramFiles, 'coreutils', 'bin') }
+if ($CoreutilsBin -and [System.IO.Directory]::Exists($CoreutilsBin)) {
+    # Walks PATH the way the shell does and stops at the first match
+    $pathDirs = $env:Path.Split(';', [System.StringSplitOptions]::RemoveEmptyEntries)
+    $pathExts = '.exe', '.cmd', '.bat', '.com'
+    function Test-FromCoreutils([string]$Name) {
+        foreach ($dir in $pathDirs) {
+            foreach ($ext in $pathExts) {
+                if ([System.IO.File]::Exists([System.IO.Path]::Combine($dir, "$Name$ext"))) {
+                    return $dir.TrimEnd('\') -eq $CoreutilsBin
+                }
+            }
+        }
+        return $false
+    }
     foreach ($name in 'cat', 'cp', 'echo', 'ls', 'mv', 'pwd', 'rm', 'rmdir', 'sleep', 'sort', 'tee') {
-        if (Test-Path (Join-Path $CoreutilsBin "$name.exe")) {
+        if (Test-FromCoreutils $name) {
             # -Force: cp and echo are AllScope; sleep, sort and tee ReadOnly
             Remove-Item "Alias:$name" -Force -ErrorAction SilentlyContinue
         }
     }
     # mkdir is a built-in function (New-Item -ItemType Directory), not an alias
-    if (Test-Path (Join-Path $CoreutilsBin 'mkdir.exe')) {
+    if (Test-FromCoreutils 'mkdir') {
         Remove-Item Function:mkdir -Force -ErrorAction SilentlyContinue
     }
+    Remove-Item Function:Test-FromCoreutils
+    Remove-Variable pathDirs, pathExts
 }
 
 # Find aliases
