@@ -40,7 +40,7 @@ jobs:
       - name: Validate templates (dry run)
         run: |
           # Initialize chezmoi with test data (non-interactive)
-          chezmoi init --source=$PWD --no-tty --promptString name="Test User" --promptString email="test@example.com" --promptString editor="vim" || true
+          chezmoi init --source=$PWD --no-tty || true
 
           # Check that templates can be parsed (won't apply since 1Password not available)
           chezmoi diff --source=$PWD || echo "Template validation completed (some may fail without 1Password)"

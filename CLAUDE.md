@@ -36,9 +36,10 @@ dotfiles packages extensions   # Install VS Code + browser extensions
 
 ### Chezmoi Template System
 - Source files live in `home/` directory with Chezmoi naming conventions
-- `dot_` prefix → `.` (e.g., `dot_gitconfig.tmpl` → `~/.gitconfig`)
-- `.tmpl` suffix indicates Go template processing
-- Machine-specific config via `.chezmoidata.yaml` in repo root (defines variables like `email`, `name`, `is_work_machine`)
+- `dot_` prefix → `.` (e.g., `dot_gitconfig` → `~/.gitconfig`)
+- `.tmpl` suffix indicates Go template processing - only for files that really vary per OS or machine
+- Optional machine data (e.g. `is_work_machine`) is set by hand in `~/.config/chezmoi/chezmoi.toml`; nothing is prompted
+- Git identity is plain config: `~/.gitconfig` picks the email per folder via `includeIf` (`personal.conf` / `work.conf`)
 - Chezmoi stores source at `~/.local/share/chezmoi`, config at `~/.config/chezmoi/chezmoi.toml`
 
 ### XDG Directory Structure

@@ -41,4 +41,17 @@ config.window_padding = { left = 8, right = 8, top = 8, bottom = 4 }
 -- decides whether there is unsaved work, not WezTerm.
 config.window_close_confirmation = 'NeverPrompt'
 
+config.keys = {
+  {
+    key = 'd',
+    mods = 'CTRL',
+    action = wezterm.action.SplitHorizontal { domain = 'CurrentPaneDomain' },
+  },
+  {
+    key = 'd',
+    mods = 'CTRL|SHIFT',
+    action = wezterm.action.SplitVertical { domain = 'CurrentPaneDomain' },
+  },
+}
+
 return config

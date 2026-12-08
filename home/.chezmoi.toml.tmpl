@@ -3,11 +3,11 @@
 
 sourceDir = "{{ .chezmoi.homeDir }}/.local/share/chezmoi"
 
-# Data for templates (prompted during chezmoi init)
+# Optional template data. Nothing is prompted: git identity is plain config
+# now (~/.gitconfig picks the email per folder). Add values to
+# ~/.config/chezmoi/chezmoi.toml by hand when a machine needs them:
+#   is_work_machine = true   # extra VS Code / Brave extensions
 [data]
-    name = "{{ promptStringOnce . "name" "Git name" }}"
-    email = "{{ promptStringOnce . "email" "Git email" }}"
-    editor = "{{ promptStringOnce . "editor" "Preferred editor (vim/code/nvim)" }}"
 
 [git]
     autoCommit = false

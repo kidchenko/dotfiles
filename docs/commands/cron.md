@@ -43,7 +43,7 @@ skips a job that has none.
    . (Join-Path $PSScriptRoot 'lib.ps1')
    Log "Running my task..."
    ```
-2. Add it to `cron.jobs` in `home/dot_config/dotfiles/config.yaml.tmpl`:
+2. Add it to `cron.jobs` in `home/dot_config/dotfiles/config.yaml`:
    ```yaml
    - script: my-task.sh
      schedule: "0 12 * * *"

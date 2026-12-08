@@ -110,7 +110,7 @@ sequenceDiagram
 
 | File | Purpose |
 |------|---------|
-| `home/dot_zlogin.tmpl` | Calls update script on login |
+| `home/dot_zlogin` | Calls update script on login |
 | `tools/update.sh` | Checks for updates and prompts user |
 
 ## Scheduled Updates (Cron Jobs)

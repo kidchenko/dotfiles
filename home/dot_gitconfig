@@ -1,38 +1,17 @@
 # Main Git configuration file
-# Located at ~/.gitconfig after chezmoi applies it.
-# Chezmoi will manage this file as a template.
+# Located at ~/.gitconfig after chezmoi applies it. Plain config, not a
+# template.
 
+# Identity. The default is personal; repos under the folders at the bottom of
+# this file (see [includeIf]) override the email.
 [user]
-    # email = kidchenko@gmail.com # Best to set this using `chezmoi data` or environment-specific config
-    # name = kidchenko            # Or let git prompt for it on first commit / set manually
-    {{- if (and (hasKey . "email") (ne .email "")) }}
-    email = {{ .email }}
-    {{- else }}
-    # email = YourEmail@example.com # Placeholder, will use global git config or prompt if not set by chezmoi data
-    {{- end }}
-    {{- if (and (hasKey . "name") (ne .name "")) }}
-    name = {{ .name }}
-    {{- else }}
-    # name = Your Name # Placeholder
-    {{- end }}
-    {{- if (and (hasKey . "signingkey") (ne .signingkey "")) }}
-    signingkey = {{ .signingkey }}
-    {{- end }}
+	name = kidchenko
+	email = kidchenko@gmail.com
+	# signingkey = <key id> - set it in personal.conf / work.conf, together
+	#                         with commit.gpgsign = true
 
-# [credential]
-# 	helper = manager # This is often OS or environment specific.
-                     # macOS: osxkeychain
-                     # Linux: libsecret / gnome-keyring / kwallet
-                     # Windows: manager-core (Git Credential Manager Core)
-                     # Consider setting this based on OS:
-                     # {{ if eq .chezmoi.os "darwin" }}
-                     # helper = osxkeychain
-                     # {{ else if eq .chezmoi.os "linux" }}
-                     # helper = libsecret # or cache, or gnome-keyring etc.
-                     # {{ else if eq .chezmoi.os "windows" }}
-                     # helper = manager-core
-                     # {{ end }}
-
+[credential "https://github.com"]
+	username = kidchenko
 
 # Include additional git configurations.
 # For example, XDG-compliant gitignore and gitattributes.
@@ -40,12 +19,12 @@
     # Excludes file - global .gitignore
     # Git itself doesn't support XDG for excludesfile directly in ~/.gitconfig
     # But we can point it to an XDG location managed by chezmoi.
-    excludesfile = {{ .chezmoi.homeDir }}/.config/git/ignore
+    excludesfile = ~/.config/git/ignore
     # Attributes file - global .gitattributes
-    attributesfile = {{ .chezmoi.homeDir }}/.config/git/attributes
+    attributesfile = ~/.config/git/attributes
 
-    # Editor - uses $VISUAL or $EDITOR by default. Explicitly:
-    editor = {{ if hasKey . "editor" }}{{ .editor }}{{ else }}vim{{ end }}
+    # Editor. --wait, or git gets an empty message back the moment VS Code opens.
+    editor = code --wait
 
 	# Detect whitespace errors when applying a patch
 	whitespace = fix
@@ -56,9 +35,7 @@
 
 	# Prevent showing files whose names contain non-ASCII symbols as unversioned on macOS.
 	# http://michael-kuehnel.de/git/2014/11/21/git-mac-osx-and-german-umlaute.html
-	{{- if eq .chezmoi.os "darwin" }}
-	precomposeunicode = true # Default on macOS is true. Explicit for clarity.
-	{{- end }}
+	precomposeunicode = true # Only has an effect on macOS; ignored elsewhere.
 
 	# Speed up commands involving untracked files such as `git status`.
 	# https://git-scm.com/docs/git-update-index#_untracked_cache
@@ -96,14 +73,10 @@
 [commit]
 	# GPG signing of commits
 	# gpgsign = false # Set to true to sign all commits by default
-	# To sign commits by default if a signing key is available:
-	{{- if (and (hasKey . "signingkey") (ne .signingkey "")) }}
-	gpgsign = true
-	{{- else }}
+	# Turned on per identity, next to its signingkey (personal.conf / work.conf)
 	gpgsign = false
-	{{- end }}
     # Template for commit messages (global)
-    # template = {{ .chezmoi.homeDir }}/.config/git/commit_template.txt
+    # template = ~/.config/git/commit_template.txt
 
 [diff]
 	# Detect copies as well as renames
@@ -157,13 +130,13 @@
 
 # Include the extensive alias list from gitalias.com project
 [include]
-  path = {{ .chezmoi.homeDir }}/.config/git/aliases.conf
+  path = ~/.config/git/aliases.conf
 
 # Include aliases from the very large alias section of the original .gitconfig
 # It's better to manage these in a separate file for clarity if they are extensive.
 # For example, create `home/.config/git/aliases.conf.tmpl` and include it:
 # [include]
-#   path = {{ .chezmoi.homeDir }}/.config/git/aliases.conf
+#   path = ~/.config/git/aliases.conf
 # For now, I will embed a selection of the most common/useful ones from the original.
 # The original .gitconfig was extremely verbose with aliases.
 
@@ -293,13 +266,13 @@
 
 # Example of including an external alias file (if you want to keep the huge list)
 # [include]
-#   path = ~/.gitconfig_aliases # or {{ .chezmoi.homeDir }}/.config/git/aliases.conf
+#   path = ~/.gitconfig_aliases # or ~/.config/git/aliases.conf
 
 # If you have a very long list of aliases from the original, consider putting them in a separate file:
 # e.g., create a file named `home/.config/git/aliases.conf.tmpl`
 # and then in this main .gitconfig.tmpl, add:
 # [include]
-#   path = {{ .chezmoi.homeDir }}/.config/git/aliases.conf
+#   path = ~/.config/git/aliases.conf
 # This keeps the main gitconfig cleaner.
 
 # For the purpose of this task, I've included a curated list of aliases above.
@@ -334,3 +307,13 @@
 
 # End of .gitconfig.tmpl
 # vim: ft=gitconfig
+
+# Per-folder identity. Must stay at the end of the file: a later value wins,
+# so these override the [user] defaults above. gitdir/i matches the repo's
+# location case-insensitively (Windows paths).
+[includeIf "gitdir/i:~/kidchenko/"]
+	path = ~/.config/git/personal.conf
+[includeIf "gitdir/i:~/digithai/"]
+	path = ~/.config/git/work.conf
+[includeIf "gitdir/i:~/wfp/"]
+	path = ~/.config/git/work.conf

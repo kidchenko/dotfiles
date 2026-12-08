@@ -29,7 +29,7 @@ diff --git a/.zshrc b/.zshrc
 +export VISUAL="code"
 
 Git Status
- M home/dot_zshrc.tmpl
+ M home/dot_zshrc
 ?? home/dot_config/new-app/
 ```
 

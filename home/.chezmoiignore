@@ -22,3 +22,14 @@ Documents/**
 .zshrc
 .zlogin
 {{ end }}
+
+# Vim and Neovim on Windows are set up by vimdows
+# (github.com/kidchenko/vimdows), which writes ~/_vimrc and
+# %LOCALAPPDATA%\nvim\init.vim. Vim prefers ~/_vimrc over ~/.vimrc, and
+# Neovim only reads ~/.config/nvim when XDG_CONFIG_HOME is set, which it is not.
+{{ if eq .chezmoi.os "windows" }}
+.vimrc
+.gvimrc
+.config/nvim
+.config/nvim/**
+{{ end }}

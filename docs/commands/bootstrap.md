@@ -51,10 +51,8 @@ Checks for existing SSH keys:
 ```bash
 chezmoi init --apply https://github.com/kidchenko/dotfiles.git
 ```
-Prompts for:
-- Git name
-- Git email
-- Preferred editor
+No prompts: git identity is set per folder in `~/.gitconfig` (see
+[customization](../customization.md#git-identity)).
 
 ### 7. Install Oh My Zsh
 ```bash

@@ -47,7 +47,7 @@ Chezmoi uses special prefixes in the `home/` directory:
 | `dot_` | Becomes `.` | `dot_zshrc` → `~/.zshrc` |
 | `private_` | File permissions 0600 | `private_dot_ssh/` |
 | `executable_` | File permissions +x | `executable_script.sh` |
-| `.tmpl` | Go template processing | `dot_gitconfig.tmpl` |
+| `.tmpl` | Go template processing | `private_dot_ssh/config.tmpl` |
 
 ### Adding New Dotfiles
 
@@ -63,35 +63,41 @@ chezmoi add --template ~/.some-config
 
 ## Machine-Specific Configuration
 
+### Git Identity
+
+Git identity is plain config, not chezmoi data. `~/.gitconfig` sets the
+personal email as the default and switches it per folder with `includeIf`:
+
+```gitconfig
+[includeIf "gitdir/i:~/digithai/"]
+	path = ~/.config/git/work.conf
+```
+
+| Repos under | Email from |
+|-------------|------------|
+| anywhere (default), `~/kidchenko` | `~/.config/git/personal.conf` |
+| `~/digithai`, `~/wfp` | `~/.config/git/work.conf` |
+
+To add a folder, add an `[includeIf]` block at the end of
+`home/dot_gitconfig`. To sign commits, put `signingkey` and
+`commit.gpgsign = true` in the matching `.conf` file.
+
 ### Chezmoi Data
 
-During `chezmoi init`, you'll be prompted for:
-- **name** - Your git name
-- **email** - Your git email
-- **editor** - Preferred editor (vim/code/nvim)
-
-These are stored in `~/.config/chezmoi/chezmoi.toml`:
+`chezmoi init` prompts for nothing. Optional per-machine values go in
+`~/.config/chezmoi/chezmoi.toml` by hand:
 
 ```toml
 [data]
-    name = "Your Name"
-    email = "you@example.com"
-    editor = "code"
-    onepassword = true
+    is_work_machine = true   # extra VS Code / Brave extensions
 ```
 
-### Using Data in Templates
-
-Access these values in `.tmpl` files:
+Templates read them with a guard, so a machine without the value still works:
 
 ```gotemplate
-# In home/dot_gitconfig.tmpl
-[user]
-    name = {{ .name }}
-    email = {{ .email }}
-
-[core]
-    editor = {{ .editor }}
+{{ if and (hasKey . "is_work_machine") .is_work_machine }}
+...
+{{ end }}
 ```
 
 ### Conditional Configuration
@@ -283,7 +289,7 @@ export MY_VAR="value"
 
 ### Oh My Zsh Plugins
 
-Edit `home/dot_zshrc.tmpl`:
+Edit `home/dot_zshrc`:
 
 ```bash
 plugins=(

@@ -172,7 +172,7 @@ Manage with `dotfiles cron` and view logs with `dotfiles logs`.
 dotfiles/
 ├── home/                    # Chezmoi-managed dotfiles
 │   ├── dot_config/          # ~/.config files (zsh, nvim, git, etc.)
-│   ├── dot_zshrc.tmpl       # Main shell config
+│   ├── dot_zshrc       # Main shell config
 │   └── private_dot_ssh/     # SSH config templates
 ├── tools/                   # Management scripts
 │   ├── dotfiles             # CLI tool

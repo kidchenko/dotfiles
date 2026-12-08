@@ -14,8 +14,8 @@ dotfiles/
 │   │   ├── nvim/                # Neovim configuration
 │   │   ├── git/                 # Git configuration
 │   │   └── tmux/                # Tmux configuration
-│   ├── dot_zshrc.tmpl           # Main shell config → ~/.zshrc
-│   ├── dot_gitconfig.tmpl       # Git config → ~/.gitconfig
+│   ├── dot_zshrc           # Main shell config → ~/.zshrc
+│   ├── dot_gitconfig            # Git config → ~/.gitconfig
 │   ├── private_dot_ssh/         # SSH configuration
 │   │   └── config.tmpl          # SSH client config
 │   ├── .chezmoi.toml.tmpl       # Chezmoi config template
@@ -63,7 +63,7 @@ Chezmoi uses prefixes to determine how files are processed:
 
 | Suffix | Effect | Example |
 |--------|--------|---------|
-| `.tmpl` | Process as Go template | `dot_gitconfig.tmpl` |
+| `.tmpl` | Process as Go template | `private_dot_ssh/config.tmpl` |
 
 ## XDG Base Directory
 

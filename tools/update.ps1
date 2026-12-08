@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Windows counterpart of tools/update.sh, driven by the PowerShell profile
-    (home/dot_config/powershell/login.ps1.tmpl) the way .zlogin drives update.sh
+    (home/dot_config/powershell/login.ps1) the way .zlogin drives update.sh
     on macOS. Same contract as the Zsh side: when the tracked branch is ahead,
     ask before touching anything, and never apply unasked. There is no throttle
     - every shell that finds the branch behind asks, including one that already
