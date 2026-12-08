@@ -141,7 +141,7 @@ backup:
   # Logging
   logging:
     enabled: true
-    dir: ~/.local/log
+    dir: ~/.local/state/dotfiles   # with every other dotfiles log (XDG_STATE_HOME)
     retention_days: 30
 
 # Extensions configuration

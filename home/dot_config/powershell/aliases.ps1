@@ -4,10 +4,6 @@ function GoTo {
     cd ..
 }
 
-function Cloud {
-    cd ~/Documents/Dropbox
-}
-
 function _Documents {
     cd ~/Documents
 }
@@ -22,29 +18,6 @@ function Downloads {
 
 function Kidchenko {
     cd ~/kidchenko
-}
-
-function Playground {
-    cd "~/kidchenko/playground"
-}
-function _Lambda3 {
-    cd ~/lambda3
-}
-function _Jetabroad {
-    cd ~/jetabroad
-}
-
-function _Thoughtworks {
-    cd ~/thoughtworks
-}
-
-function _isho {
-    cd ~/isho
-}
-
-
-function _SevenPeaks {
-    cd ~/sevenpeaks
 }
 
 function Find-Text {
@@ -144,15 +117,6 @@ Set-Alias dt _Desktop
 
 # Me and my stuffs
 Set-Alias ko Kidchenko
-Set-Alias isho _isho
-
-# Work related
-Set-Alias l3 _Lambda3
-Set-Alias jeta _Jetabroad
-Set-Alias tw _Thoughtworks
-Set-Alias sps _Sevenpeaks
-
-# Set-Alias play Playground
 
 ### Git aliases
 

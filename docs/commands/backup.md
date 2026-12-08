@@ -48,7 +48,7 @@ Older backups are automatically deleted.
 A cron job runs backups automatically:
 - **Schedule:** Sunday 2am
 - **Script:** `cron/backup.sh`
-- **Log:** `~/.local/log/backup-cron.log`
+- **Log:** `~/.local/state/dotfiles/backup-cron.log` on macOS; `cron.log` (tagged `[backup]`) on Windows - see [logs](logs.md)
 
 Check scheduled backups:
 ```bash

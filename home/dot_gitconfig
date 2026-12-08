@@ -13,14 +13,9 @@
 [credential "https://github.com"]
 	username = kidchenko
 
-# Include additional git configurations.
-# For example, XDG-compliant gitignore and gitattributes.
 [core]
-    # Excludes file - global .gitignore
-    # Git itself doesn't support XDG for excludesfile directly in ~/.gitconfig
-    # But we can point it to an XDG location managed by chezmoi.
+    # Global ignore and attributes, kept in the XDG config dir
     excludesfile = ~/.config/git/ignore
-    # Attributes file - global .gitattributes
     attributesfile = ~/.config/git/attributes
 
     # Editor. --wait, or git gets an empty message back the moment VS Code opens.
@@ -41,15 +36,8 @@
 	# https://git-scm.com/docs/git-update-index#_untracked_cache
 	untrackedCache = true
 
-    # Pager - default is 'less'. Can be customized.
-    # pager = delta # Example: using 'delta' diff viewer
-
-    # Default branch name for new repositories (main is the new standard)
-    # This needs Git 2.28+
-    # init.defaultBranch = main
 
 [apply]
-	# Detect whitespace errors when applying a patch (already in core, but can be specific here)
 	whitespace = fix
 
 [color]
@@ -71,22 +59,12 @@
 	untracked = cyan
 
 [commit]
-	# GPG signing of commits
-	# gpgsign = false # Set to true to sign all commits by default
 	# Turned on per identity, next to its signingkey (personal.conf / work.conf)
 	gpgsign = false
-    # Template for commit messages (global)
-    # template = ~/.config/git/commit_template.txt
 
 [diff]
 	# Detect copies as well as renames
 	renames = copies
-    # Tool for `git difftool`
-    # tool = vscode
-    # [difftool "vscode"]
-    # cmd = code --wait --diff $LOCAL $REMOTE
-    # Algorithm for diffing
-    # algorithm = histogram # or patience, myers (default)
 [diff "bin"]
 	# Use `hexdump` to diff binary files
 	textconv = hexdump -v -C # Ensure hexdump is available
@@ -98,12 +76,6 @@
 [merge]
 	# Include summaries of merged commits in newly created merge commit messages
 	log = true
-    # Tool for `git mergetool`
-    # tool = vscode
-    # [mergetool "vscode"]
-    # cmd = code --wait $MERGED
-    # trustExitCode = true
-    # keepBackup = false
 
 [push]
 	# Default push behavior: simple, upstream, current, matching
@@ -114,7 +86,7 @@
     # Automatically set upstream for new branches on first push
     autoSetupRemote = true
 
-# URL shorthands (from original .gitconfig)
+# URL shorthands
 [url "git@github.com:"]
 	insteadOf = "gh:"
 	pushInsteadOf = "github:" # This might conflict if gh: is also for push
@@ -128,20 +100,13 @@
 [url "git://gist.github.com/"]
 	insteadOf = "gist:"
 
-# Include the extensive alias list from gitalias.com project
+# The large alias list from the gitalias.com project. Included before the
+# [alias] block below on purpose: a later definition wins, so the short
+# aliases here override any gitalias.com alias of the same name.
 [include]
   path = ~/.config/git/aliases.conf
 
-# Include aliases from the very large alias section of the original .gitconfig
-# It's better to manage these in a separate file for clarity if they are extensive.
-# For example, create `home/.config/git/aliases.conf.tmpl` and include it:
-# [include]
-#   path = ~/.config/git/aliases.conf
-# For now, I will embed a selection of the most common/useful ones from the original.
-# The original .gitconfig was extremely verbose with aliases.
-
 [alias]
-    # Basic Aliases (selection from original)
     a = add
     aa = add --all
     ap = add --patch # Interactively stage hunks
@@ -251,62 +216,8 @@
     cleanup-branches = "!git branch --merged | grep -v '\\*' | grep -v 'master' | grep -v 'main' | xargs -n 1 git branch -d"
 
 
-# Settings for 'git instaweb' (if used)
-# [instaweb]
-#   local = true
-#   httpd = apache2 -f
-#   port = 1234
-#   browser = firefox
-
-# Settings from the original .gitconfig that were very extensive or specific
-# have been omitted for brevity. The most common and useful ones are kept.
-# The full list of aliases from the original was extremely long and contained
-# many niche or complex shell script aliases. It's better to manage those
-# in shell alias files or scripts if needed.
-
-# Example of including an external alias file (if you want to keep the huge list)
-# [include]
-#   path = ~/.gitconfig_aliases # or ~/.config/git/aliases.conf
-
-# If you have a very long list of aliases from the original, consider putting them in a separate file:
-# e.g., create a file named `home/.config/git/aliases.conf.tmpl`
-# and then in this main .gitconfig.tmpl, add:
-# [include]
-#   path = ~/.config/git/aliases.conf
-# This keeps the main gitconfig cleaner.
-
-# For the purpose of this task, I've included a curated list of aliases above.
-# The original list was extremely long and included many advanced/workflow-specific shell aliases.
-# It's generally recommended to keep .gitconfig focused on git's own settings and simpler aliases,
-# and put complex shell scripting aliases into your shell's alias/function files.
-
-# The original gitconfig also had a lot of specific settings for `git-svn`, `gitk`, `cvs`, etc.
-# These are omitted as they are less common now.
-
-# Diff tool configuration (example with VS Code)
-# [diff]
-#   tool = vscode
-# [difftool "vscode"]
-#   cmd = code --wait --diff $LOCAL $REMOTE
-
-# Merge tool configuration (example with VS Code)
-# [merge]
-#   tool = vscode
-# [mergetool "vscode"]
-#   cmd = code --wait $MERGED
-#   trustExitCode = true
-
-# Signing program if using GPG
-# [gpg]
-#   program = gpg # or path to gpg if not in PATH, e.g., /usr/local/MacGPG2/bin/gpg
-
-# Pull configuration
 [pull]
-    rebase = false # Default to merge on pull. Set to true to default to rebase.
-                   # Or 'merges' to preserve merges, 'interactive' for interactive rebase.
-
-# End of .gitconfig.tmpl
-# vim: ft=gitconfig
+    rebase = false # Merge on pull; `git pr` (pull --rebase) when wanted
 
 # Per-folder identity. Must stay at the end of the file: a later value wins,
 # so these override the [user] defaults above. gitdir/i matches the repo's
@@ -317,3 +228,5 @@
 	path = ~/.config/git/work.conf
 [includeIf "gitdir/i:~/wfp/"]
 	path = ~/.config/git/work.conf
+
+# vim: ft=gitconfig

@@ -21,15 +21,6 @@ alias dt="cd ~/Desktop"
 # Me and my stuffs
 alias ko="cd ~/kidchenko"
 
-# Personal work
-alias isho="cd ~/isho"
-
-# Work related
-alias l3="cd ~/lambda3"
-alias jeta="cd ~/jetabroad"
-alias tw="cd ~/thoughtworks"
-alias sps="cd ~/sevenpeaks"
-
 ### Git aliases
 alias g="git"
 # More git aliases are typically in .gitconfig or sourced from a dedicated git_aliases file

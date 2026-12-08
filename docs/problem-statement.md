@@ -82,7 +82,7 @@ sequenceDiagram
     Brew-->>Log: Updated formulae list
     Cron->>Brew: brew bundle install
     Brew-->>Log: Installed/upgraded packages
-    Note over Log: ~/.local/log/brew-bundle.log
+    Note over Log: ~/.local/state/dotfiles/brew-bundle.log
 ```
 
 ### 4. Secret Management is Dangerous

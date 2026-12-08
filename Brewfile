@@ -98,7 +98,6 @@ cask "dotnet-sdk"          # .NET SDK
 
 # Casks - Terminals
 cask "iterm2"             # iTerm2
-cask "hyper"              # Hyper terminal
 cask "wezterm"            # WezTerm terminal
 cask "powershell"         # PowerShell
 

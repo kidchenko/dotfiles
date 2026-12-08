@@ -148,7 +148,11 @@ try {
     if (Want 'CLI') {
         Head "CLI Tools"
         Install-Pkg curl;  Install-Pkg wget;  Install-Pkg vim
-        Install-Pkg grep;  Install-Pkg sed;   Install-Pkg tree; Install-Pkg ack
+        # ls, cat, grep, find, sort... The PowerShell profile hands those names
+        # to it in place of the built-in aliases (see aliases.ps1), so it also
+        # covers what the separate `grep` package used to.
+        Install-Pkg coreutils -Winget 'Microsoft.Coreutils' -Because 'brew "coreutils"'
+        Install-Pkg sed;   Install-Pkg tree; Install-Pkg ack
         Install-Pkg git;   Install-Pkg git-lfs
         Install-Pkg gpg4win -Because 'brew "gnupg"'
         Install-Pkg openssh
@@ -251,7 +255,6 @@ try {
         Head "Terminals"
         Install-Pkg microsoft-windows-terminal
         Install-Pkg wezterm -Because 'cask "wezterm"'
-        Install-Pkg hyper
         # iterm2: macOS-only
     }
 

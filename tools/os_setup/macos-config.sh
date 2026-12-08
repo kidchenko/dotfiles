@@ -304,7 +304,7 @@ if command -v dockutil &>/dev/null; then
     # Essential apps for developers (in order)
     DOCK_APPS=(
         "/System/Applications/Finder.app"
-        "/Applications/Hyper.app"
+        "/Applications/WezTerm.app"
         "/Applications/Visual Studio Code.app"
         "/Applications/Brave Browser.app"
         "/Applications/Claude.app"
