@@ -77,6 +77,28 @@ function Run-Update {
 
 Set-Alias open ii
 
+# Coreutils for Windows (winget install Microsoft.Coreutils) ships real ls,
+# cat, cp, mv, rm, pwd, sort... - but PowerShell's built-in aliases of those
+# names win over anything on PATH, so `ls -la` or `rm -rf` still hit the
+# cmdlets. Drop each built-in that has a Coreutils binary, so they behave as
+# on macOS. Interactive shells only: scripts run with -NoProfile keep the
+# aliases. The cmdlets stay reachable by name and by their other aliases
+# (gci, gc, cpi, mi, ri, gl, echo -> write); sorting objects now needs
+# Sort-Object, since `sort` is the text-only Coreutils one.
+$CoreutilsBin = if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'coreutils\bin' }
+if ($CoreutilsBin -and (Test-Path $CoreutilsBin)) {
+    foreach ($name in 'cat', 'cp', 'echo', 'ls', 'mv', 'pwd', 'rm', 'rmdir', 'sleep', 'sort', 'tee') {
+        if (Test-Path (Join-Path $CoreutilsBin "$name.exe")) {
+            # -Force: cp and echo are AllScope; sleep, sort and tee ReadOnly
+            Remove-Item "Alias:$name" -Force -ErrorAction SilentlyContinue
+        }
+    }
+    # mkdir is a built-in function (New-Item -ItemType Directory), not an alias
+    if (Test-Path (Join-Path $CoreutilsBin 'mkdir.exe')) {
+        Remove-Item Function:mkdir -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # Find aliases
 ##
 ###
