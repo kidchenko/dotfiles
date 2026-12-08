@@ -1,5 +1,7 @@
 #Import-Module posh-git
-# PSColor was replaced by Terminal-Icons
+# No Terminal-Icons: it cost ~400-600ms per shell and only decorates
+# Get-ChildItem output. Icons come from lsd instead (l, la, ll, lt in
+# aliases.ps1), which costs nothing until it runs.
 
 # An optional module that isn't installed should quietly degrade the shell, not
 # paint the top of every new terminal red. Import-Module has no "only if present"
@@ -13,7 +15,6 @@ function Import-IfAvailable {
     }
 }
 
-Import-IfAvailable Terminal-Icons
 Import-IfAvailable PSReadLine
 
 # Pscx is deliberately NOT imported. It costs ~350ms per shell, and nothing in

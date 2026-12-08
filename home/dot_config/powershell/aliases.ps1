@@ -214,19 +214,30 @@ Set-Alias profile Get-Profile
 
 
 # ls alias
-# List files
-Set-Alias l ls
-
-# List all files
-Set-Alias la List-All
+# Listings with icons, through lsd - the same l / la / ll / lt as
+# dot_config/zsh/aliases.sh. Plain `ls` stays the Coreutils one above: text
+# output that is fast and behaves in scripts and pipes. lsd prints text too,
+# so filter objects with gci (`gci | where Length -gt 1MB`), not these.
+# Functions, not aliases: an alias cannot carry the flags.
+$HasLsd = [bool](Get-Command lsd -CommandType Application -ErrorAction SilentlyContinue)
+if ($HasLsd) {
+    function l  { lsd -l @args }
+    function la { lsd -lA @args }
+    function ll { lsd -alF @args }
+    function lt { lsd --tree @args }
+} else {
+    Set-Alias l ls
+    Set-Alias la List-All
+}
 
 # List only directories.
 # Guarded: both Brewfile and choco.ps1 install the `lsd` binary, and a
 # PowerShell alias takes precedence over an external command - so defining
 # this unconditionally silently shadowed the tool we just installed.
-if (-not (Get-Command lsd -CommandType Application -ErrorAction SilentlyContinue)) {
+if (-not $HasLsd) {
     Set-Alias lsd List-Directory
 }
+Remove-Variable HasLsd
 
 # List only hidden files
 Set-Alias lsh List-Hidden

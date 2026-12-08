@@ -92,7 +92,7 @@ foreach ($f in @('Microsoft.PowerShell_profile.ps1', 'login.ps1', 'modules.ps1',
     else { Warn "$f missing in $psConfig" }
 }
 
-foreach ($m in @('posh-git', 'Terminal-Icons', 'PSReadLine', 'PSFzf', 'Pscx', 'z')) {
+foreach ($m in @('posh-git', 'PSReadLine', 'PSFzf', 'Pscx', 'z')) {
     if (Get-Module -ListAvailable -Name $m) { Pass "module $m available" }
     else {
         Warn "module $m not installed"

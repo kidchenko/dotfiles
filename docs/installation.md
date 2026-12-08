@@ -24,7 +24,7 @@ version of Windows, and that is all `bootstrap.ps1` needs to start.
 - **Chocolatey** - Package manager (requires administrator; the script elevates via UAC)
 - **Git** - Installed via Chocolatey
 - **Chezmoi** - Dotfiles manager
-- **PowerShell modules** - posh-git, Terminal-Icons, PSReadLine, PSFzf
+- **PowerShell modules** - posh-git, PSReadLine, PSFzf
 - **PowerShell 7** - Installed as an essential package
 
 ### Optional

@@ -302,7 +302,7 @@ function Install-PowerShellModules {
     # directory jumper matching `brew "z"` on the macOS side - both were only
     # ever installed by the legacy psget.ps1, so dropping them here would leave
     # the profile importing modules nothing installs.
-    $modules = @('posh-git', 'Terminal-Icons', 'PSReadLine', 'PSFzf', 'Pscx', 'z')
+    $modules = @('posh-git', 'PSReadLine', 'PSFzf', 'Pscx', 'z')
 
     Say "Installing PowerShell modules..."
     if ($DryRun) {

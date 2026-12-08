@@ -13,7 +13,7 @@ local config = wezterm.config_builder()
 local is_windows = wezterm.target_triple:find 'windows' ~= nil
 
 -- On Windows WezTerm defaults to cmd.exe. Everything these dotfiles set up -
--- the oh-my-posh prompt, the aliases, Terminal-Icons - lives in the PowerShell
+-- the oh-my-posh prompt, the aliases, lsd's icons - lives in the PowerShell
 -- 7 profile, so cmd yields a shell with none of it. On macOS and Linux the
 -- login shell is already zsh, so default_prog is deliberately left unset.
 if is_windows then
@@ -21,7 +21,7 @@ if is_windows then
 end
 
 -- A Nerd Font is not cosmetic here: oh-my-posh's powerline separators and
--- Terminal-Icons' file glyphs both render as tofu boxes without one. Installed
+-- lsd's file icons both render as tofu boxes without one. Installed
 -- by tools/os_installers/choco.ps1 on Windows and the Brewfile on macOS; the
 -- fallback chain covers whichever of them a given machine actually has.
 config.font = wezterm.font_with_fallback {

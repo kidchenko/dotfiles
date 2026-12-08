@@ -239,7 +239,7 @@ against each platform's package manager:
 | 4 | Dotfiles manager | Chezmoi | Chezmoi |
 | 5 | Apply configs | `chezmoi init --apply` | `chezmoi init --apply` |
 | 6 | Essential packages | `Brewfile.essential` | `packages.essential.config` |
-| 7 | Shell framework | Oh My Zsh + zsh plugins | PowerShell modules (posh-git, Terminal-Icons, PSReadLine, PSFzf) |
+| 7 | Shell framework | Oh My Zsh + zsh plugins | PowerShell modules (posh-git, PSReadLine, PSFzf) |
 | 8 | Directories | `~/kidchenko`, `~/lambda3`, … | same |
 | 9 | CLI | Symlink `dotfiles` | `dotfiles.ps1` shim + `~/.local/bin` on PATH |
 
